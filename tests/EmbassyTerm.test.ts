@@ -1,3 +1,4 @@
+import Created from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
 import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
@@ -41,6 +42,37 @@ describe('EmbassyTerm', (): void => {
     expect(has(host, guest)).equal(false);
   });
 
+  it('is told to the game’s own rules', async (): Promise<void> => {
+    const { deal, game } = setUp(),
+      told: unknown[] = [];
+
+    game.turn.set(7);
+    game.rules.register(
+      new Created(new Effect((interaction) => told.push(interaction)) as any)
+    );
+    await carryOut(deal(), game.rules);
+
+    expect(told).length(1);
+    expect(told[0]).instanceOf(Embassy);
+    expect((told[0] as Embassy).when()).equal(7);
+  });
+
+  it('is exchanged with one from each', async (): Promise<void> => {
+    const { game, guest, has, host } = setUp();
+
+    await carryOut(
+      new Deal(
+        host,
+        guest,
+        new EmbassyTerm(host, guest),
+        new EmbassyTerm(guest, host)
+      ),
+      game.rules
+    );
+
+    expect([has(guest, host), has(host, guest)]).eql([true, true]);
+  });
+
   it('is there to give only until it is given, one way', async (): Promise<void> => {
     const { deal, game, guest, host } = setUp(),
       choices = (from: Player, to: Player): number =>
@@ -58,7 +90,7 @@ describe('EmbassyTerm', (): void => {
     const { deal, game, guest, host } = setUp();
 
     game.interactions.register(
-      new TemporaryEmbassy(guest, host, game.rules, game.turn)
+      new TemporaryEmbassy(guest, host, 'a wonder', game.rules, game.turn)
     );
 
     expect(checkDeal(deal(), game.rules)).equal(null);
